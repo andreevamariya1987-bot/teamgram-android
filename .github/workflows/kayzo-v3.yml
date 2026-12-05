@@ -1,0 +1,52 @@
+name: Build KayzoGram APK v3
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+      - name: Patch server IP and app name
+        run: |
+          grep -rl "43.155.11.190" TMessagesProj TMessagesProj_App | xargs -r sed -i 's/43\.155\.11\.190/192.168.1.153/g'
+          find TMessagesProj/src/main/res -name strings.xml | xargs sed -i 's|<string name="AppName">Teamgram</string>|<string name="AppName">KayzoGram</string>|'
+      - name: KayzoGram icon
+        run: |
+          sudo apt-get install -y python3-pil > /dev/null
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          L = Image.open('kayzo-logo-512.png').convert('RGBA')
+          R = 'TMessagesProj/src/main/res'
+          os.makedirs(R + '/drawable-nodpi', exist_ok=True)
+          bg = Image.new('RGBA', (432, 432), (255, 255, 255, 255))
+          bg.paste(L.resize((300, 300), Image.LANCZOS), (66, 66))
+          bg.save(R + '/drawable-nodpi/kayzo_fg.png')
+          x = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n<background android:drawable="@android:color/white"/>\n<foreground android:drawable="@drawable/kayzo_fg"/>\n</adaptive-icon>\n'
+          n = 0
+          for f in glob.glob(R + '/mipmap-anydpi*/*launcher*.xml'):
+              open(f, 'w').write(x); n += 1
+          for f in glob.glob(R + '/mipmap-*dpi/*launcher*.png') + glob.glob(R + '/mipmap-*dpi/*launcher*.webp') + glob.glob(R + '/drawable-*/ic_launcher_dr.png'):
+              w, h = Image.open(f).size
+              im = L.resize((w, h), Image.LANCZOS)
+              (im.convert('RGB') if f.endswith('.webp') else im).save(f); n += 1
+          print('replaced', n)
+          PY
+      - name: Android SDK parts
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM "ndk;21.4.7075529" "cmake;3.10.2.4988404" "build-tools;35.0.0" "build-tools;30.0.3" "platforms;android-35" > /dev/null
+          cp $ANDROID_HOME/build-tools/30.0.3/dx $ANDROID_HOME/build-tools/35.0.0/dx
+          cp $ANDROID_HOME/build-tools/30.0.3/lib/dx.jar $ANDROID_HOME/build-tools/35.0.0/lib/dx.jar
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: {name: KayzoGram-APK, path: TMessagesProj_App/build/outputs/apk/**/*.apk}
