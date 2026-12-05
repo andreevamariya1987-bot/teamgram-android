@@ -1,0 +1,32 @@
+name: Build KayzoGram LAN
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+      - name: Patch server IP and app name
+        run: |
+          grep -rl "43.155.11.190" TMessagesProj TMessagesProj_App | xargs -r sed -i 's/43\.155\.11\.190/192.168.1.153/g'
+          find TMessagesProj/src/main/res -name strings.xml | xargs sed -i 's|<string name="AppName">Teamgram</string>|<string name="AppName">KayzoGram</string>|'
+          grep -rn "192.168.1.153" TMessagesProj/jni/tgnet/ | head
+          grep -rn 'name="AppName"' TMessagesProj/src/main/res/values/strings.xml
+      - name: Android SDK parts
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM "ndk;21.4.7075529" "cmake;3.10.2.4988404" "build-tools;35.0.0" "build-tools;30.0.3" "platforms;android-35" > /dev/null
+          cp $ANDROID_HOME/build-tools/30.0.3/dx $ANDROID_HOME/build-tools/35.0.0/dx
+          cp $ANDROID_HOME/build-tools/30.0.3/lib/dx.jar $ANDROID_HOME/build-tools/35.0.0/lib/dx.jar
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: {name: KayzoGram-LAN-APK, path: TMessagesProj_App/build/outputs/apk/**/*.apk}
