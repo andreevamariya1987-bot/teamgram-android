@@ -1,6 +1,8 @@
 name: Build KayzoGram APK v3
 on:
   workflow_dispatch:
+  push:
+    paths: ['.github/workflows/kayzo-v3.yml']
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,7 +15,7 @@ jobs:
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
       - name: Patch server IP and app name
         run: |
-          grep -rl "43.155.11.190" TMessagesProj TMessagesProj_App | xargs -r sed -i 's/43\.155\.11\.190/192.168.1.153/g'
+          grep -rl "43.155.11.190" TMessagesProj TMessagesProj_App | xargs -r sed -i 's/43\.155\.11\.190/192.168.1.154/g'
           find TMessagesProj/src/main/res -name strings.xml | xargs sed -i 's|<string name="AppName">Teamgram</string>|<string name="AppName">KayzoGram</string>|'
       - name: KayzoGram icon
         run: |
