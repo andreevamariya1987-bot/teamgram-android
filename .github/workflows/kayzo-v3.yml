@@ -16,6 +16,8 @@ jobs:
       - name: Patch server IP and app name
         run: |
           grep -rl "43.155.11.190" TMessagesProj TMessagesProj_App | xargs -r sed -i 's/43\.155\.11\.190/192.168.1.154/g'
+          grep -q '^999;' TMessagesProj/src/main/assets/countries.txt || sed -i '1i 999;YY;KayzoGram;XXXX XXXX' TMessagesProj/src/main/assets/countries.txt
+          head -2 TMessagesProj/src/main/assets/countries.txt
           find TMessagesProj/src/main/res -name strings.xml | xargs sed -i 's|<string name="AppName">Teamgram</string>|<string name="AppName">KayzoGram</string>|'
       - name: KayzoGram icon
         run: |
